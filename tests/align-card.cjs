@@ -19,7 +19,7 @@ const results = []; let failures = 0;
 function check(name, ok, detail = '') { results.push(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok ? '' : '  — ' + JSON.stringify(detail)}`); if (!ok) failures++; }
 
 async function open(browser, base, { theme = 'light', zh = false, scale = 1 } = {}) {
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 820 }, deviceScaleFactor: scale, colorScheme: theme });
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 820 }, deviceScaleFactor: scale, colorScheme: theme, locale: 'en-US' });
   await ctx.route('http://127.0.0.1:59631/**', r => r.abort());
   await ctx.route(/wikipedia\.org|wikimedia\.org/, r => r.abort());
   const p = await ctx.newPage();
@@ -213,9 +213,21 @@ const overflow = p => p.evaluate(() => { const bad = []; for (const c of documen
       const tag = `${theme}/${zh ? 'zh' : 'en'}`;
       const p = await open(browser, base, { theme, zh, scale: SHOTS ? 2 : 1 });
       await p.click('#projectBtn'); await p.waitForTimeout(300);
-      const row = p.locator('[data-lantern]');
+      const row = p.locator(zh ? '[data-case="lantern"]' : '[data-lantern]');
       check(`${tag}: the board list offers the lantern sample`, (await row.count()) === 1 && (await row.textContent()).includes(zh ? '露营灯' : 'Camping lantern'), await row.count() ? await row.textContent() : 'missing');
       await row.click(); await p.waitForTimeout(600);
+      if (zh) {
+        const sample = await p.evaluate(() => {
+          const slider = document.querySelector('.folio-slider input');
+          const before = slider?.parentElement.querySelector('output').textContent;
+          if (slider) { slider.value = slider.max; slider.dispatchEvent(new Event('input', { bubbles: true })); }
+          return { key: board.casebook, count: board.nodes.length, updated: !!slider && slider.parentElement.querySelector('output').textContent !== before };
+        });
+        check(`${tag}: the Chinese lantern case opens with an interactive scenario slider`,
+          sample.key === 'lantern' && sample.count === 56 && sample.updated, sample);
+        // Existing lantern boards still use the original align card and reset action.
+        await p.evaluate(() => { leaveBoard(); board = sampleLantern(); renderAll(); openingShot(false); });
+      }
       const s = await p.evaluate(() => { const n = board.nodes.find(n => n.type === 'align'); return { id: board.id, title: board.title, tpl: board.template?.id, n: n && { id: n.id, state: n.state, kinds: n.qs.map(q => q.kind) }, rels: board.edges.filter(e => e.rel).map(e => e.rel) }; });
       check(`${tag}: it opens as its own board with the open card (spectrum, pick, text) and a supporting interview`, s.id === 'lantern' && s.tpl === 'product' && s.n?.state === 'open' && s.n.kinds.join() === 'spectrum,pick,text' && s.rels.includes('supports') && (zh ? /露营灯/.test(s.title) : /Camping lantern/.test(s.title)), s);
       await p.frame(s.n.id);

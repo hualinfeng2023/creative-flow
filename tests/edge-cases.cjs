@@ -6,7 +6,7 @@
  *  - two tabs on the same board stay in step; a browser that cannot save says so once, with Export
  *  - a direction expands in place: a second click opens it, clicks inside work on its content, Esc / another card /
  *    picking it up close it, and nothing around it moves (its resting height drives lines and snaps)
- *  - far zoom swaps contents for title + status with hysteresis (no flicker at the edge)
+ *  - overview titles fade in and out symmetrically while the card stays in place
  *  - no thumbs-up/down anywhere; an old board that carries votes still opens
  *  - one tooltip: a tool shows its name and a keycap; a long title does not run out of its card
  *   node tests/edge-cases.cjs            (from the repo root) */
@@ -18,7 +18,7 @@ function check(name, ok, detail = '') { results.push(`${ok ? 'PASS' : 'FAIL'}  $
 const serve = () => new Promise(res => { const s = http.createServer((q, r) => { r.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); fs.createReadStream(FILE).pipe(r) }); s.listen(0, '127.0.0.1', () => res(s)); });
 async function page(ctx) { const p = await ctx.newPage(); p.errors = []; p.on('pageerror', e => p.errors.push(String(e).split('\n')[0])); return p; }
 async function ctxOf(browser, { theme = 'light', lang = 'en' } = {}) {
-  const c = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: theme });
+  const c = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: theme, locale: lang === 'zh' ? 'zh-CN' : 'en-US' });
   await c.route(/59631|wikipedia|gdcvault|jsdelivr|googleapis/, r => r.abort());
   if (lang === 'zh') await c.addInitScript(() => { try { localStorage.setItem('vellum-lumen.v1.lang', '"zh"') } catch {} });
   return c;
@@ -91,7 +91,7 @@ const lastToast = p => p.evaluate(() => [...document.querySelectorAll('#toasts .
     }
     /* ── 4. a direction expanded in place ── */
     for (const [theme, lang] of [['light', 'en'], ['dark', 'zh']]) {
-      const tag = `${theme} ${lang}`, c = await ctxOf(browser, { theme, lang }), p = await page(c); await p.goto(base); await p.waitForTimeout(1800);
+      const tag = `${theme} ${lang}`, c = await ctxOf(browser, { theme, lang }), p = await page(c); await p.goto(base + '?sample=showcase'); await p.waitForTimeout(1800);
       const id = await p.evaluate(() => { const n = board.nodes.find(n => n.type === 'direction' && board.adopted[n.idea] === n.id); cam = { s: 1, x: 300 - n.x, y: 160 - n.y }; paintCam(); sel = []; renderAll(); return n.id; });
       await p.mouse.move(5, 450); await p.waitForTimeout(300);
       const box = () => p.evaluate(id => { const r = nodeEl(id).getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height } }, id);
@@ -130,13 +130,18 @@ const lastToast = p => p.evaluate(() => [...document.querySelectorAll('#toasts .
       const c = await ctxOf(browser), p = await page(c); await p.goto(base); await p.waitForTimeout(1800);
       await p.waitForFunction(() => !camAnim); // the opening shot has landed (it would carry the camera back)
       const zoom = z => p.evaluate(z => { const cx = 720, cy = 450, w = toWorld(cx, cy); cam = { s: z, x: cx - w.x * z, y: cy - w.y * z }; paintCam() }, z);
-      const far = () => p.evaluate(() => world.classList.contains('far'));
-      await zoom(.6); await p.waitForTimeout(200); const a = await far();
-      await zoom(.39); await p.waitForTimeout(450); const b = await far();
-      await zoom(.44); await p.waitForTimeout(200); const c1 = await far();
-      await zoom(.47); await p.waitForTimeout(450); const d = await far();
-      check('far zoom: in below 40%, out only above 46% (no flicker at the edge)', !a && b && c1 && !d, JSON.stringify([a, b, c1, d]));
-      await zoom(.3); await p.waitForTimeout(700);
+      const steps = [];
+      for (const s of [.44, .39, .35, .3, .26, .18, .26, .3, .35, .39, .44]) {
+        await zoom(s);
+        steps.push(await p.evaluate(() => {
+          const label = document.querySelector('#nodes .card .far-lbl');
+          return label.offsetWidth ? +getComputedStyle(label).opacity : 0;
+        }));
+      }
+      check('overview stays off at 40% and fades continuously in both directions',
+        steps.slice(0, 3).every(v => v === 0) && steps[3] > 0 && steps[3] < steps[4] &&
+        steps[4] < 1 && steps[5] === 1 && steps.every((v, i) => v === steps[steps.length - 1 - i]), JSON.stringify(steps));
+      await zoom(.18);
       const lb = await p.evaluate(() => { const n = board.nodes.find(n => n.type === 'direction' && board.adopted[n.idea] === n.id), e = nodeEl(n.id).querySelector('.far-lbl'); return { t: e?.querySelector('b')?.textContent, st: e?.querySelector('.far-st')?.textContent, op: e && getComputedStyle(e).opacity } });
       check('far out, a card is its title and where it stands', /Freemium/.test(lb.t || '') && lb.st === 'Adopted' && +lb.op > .95, JSON.stringify(lb));
       const lane = await p.evaluate(() => document.querySelector('.bay-head h2').getBoundingClientRect().height);

@@ -1,6 +1,6 @@
 [package]
 name = "vellum"
-version = "1.0.0"
+version = "1.0.4"
 description = "Vellum for Windows: the same Vellum-Lumen.html in WebView2, with its local Python services"
 edition = "2021"
 publish = false

@@ -23,7 +23,7 @@ async function open(browser, base, { theme = 'light', lang = 'en', w = 1180, h =
   await c.route(/^https?:\/\/(?!127\.0\.0\.1:\d+\/Vellum)/, r => r.abort());
   await c.addInitScript(l => { try { localStorage.setItem('vellum-lumen.v1.lang', JSON.stringify(l)); } catch { } }, lang);
   const p = await c.newPage(); p.errors = []; p.on('pageerror', e => p.errors.push(String(e).split('\n')[0]));
-  await p.goto(base + '/Vellum-Lumen.html'); await p.waitForTimeout(2400);
+  await p.goto(base + '/Vellum-Lumen.html?sample=showcase'); await p.waitForTimeout(2400);
   p.cdp = await c.newCDPSession(p);
   p.shot = async name => { if (SHOTS) await p.screenshot({ path: path.join(SHOTS, name + '.png') }); };
   await p.evaluate(() => { const a = board.nodes.find(n => n.type === 'direction' && n.letter === 'A'); const r = wall.getBoundingClientRect(); cam.s = .9; cam.x = r.width * .45 - (a.x + nodeW(a) / 2) * cam.s; cam.y = r.height / 2 - (a.y + nodeH(a) / 2) * cam.s; paintCam(); select([]); });

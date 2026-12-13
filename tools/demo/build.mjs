@@ -57,6 +57,8 @@ for (const [key, file] of Object.entries(cfg.media || {})) {
 const demoCfg = { recording, site: cfg.site || "", terms: "terms.html", media, brand: cfg.brand || "", brandZh: cfg.brandZh || "" };
 
 /* 2. embedded media the demo never shows, and fonts as files */
+// The guided demo always loads sampleDemo. Omit the casebook art and interactive handbook.
+html = html.replace(/\/\* casebooks:start \*\/[\s\S]*?\/\* casebooks:end \*\//g, '');
 html = html.replace(/window\.VELLUM_MEDIA=\{[^}]*\};?/, 'window.VELLUM_MEDIA={};');
 html = html.replace(/url\(data:font\/woff2;base64,([A-Za-z0-9+/=]+)\)/g, (_, b64) => `url(${asset(Buffer.from(b64, 'base64'), 'woff2')})`);
 const leftData = [...html.matchAll(/data:(image|video|audio)\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=]{20000,}/g)].length;

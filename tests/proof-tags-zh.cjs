@@ -15,7 +15,7 @@ async function open(browser, port, locale) {
   const c = await browser.newContext({ locale, viewport: { width: 1440, height: 900 } });
   await c.route('http://127.0.0.1:59631/**', r => r.abort()); await c.route('http://127.0.0.1:59639/**', r => r.abort());
   const p = await c.newPage(); const errors = []; p.on('pageerror', e => errors.push(String(e).split('\n')[0]));
-  await p.goto('http://127.0.0.1:' + port + '/Vellum-Lumen.html');
+  await p.goto('http://127.0.0.1:' + port + '/Vellum-Lumen.html?sample=showcase');
   await p.waitForFunction(() => typeof board !== 'undefined' && board.nodes.length && typeof camAnim !== 'undefined' && !camAnim, null, { timeout: 15000 }).catch(() => {});
   await p.waitForTimeout(400);
   const r = await p.evaluate(() => {

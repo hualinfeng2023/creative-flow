@@ -31,7 +31,7 @@ function serve() {
 }
 
 async function open(browser, base) {
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce', locale: 'en-US' });
   await ctx.route('http://127.0.0.1:59631/**', r => r.abort());
   await ctx.route('http://127.0.0.1:59639/**', r => r.abort());
   await ctx.route(/wikipedia\.org|wikimedia\.org|openrouter|googleapis|jsdelivr|example\.com/, r => r.abort());
@@ -329,6 +329,39 @@ async function drag(p, x0, y0, x1, y1, { button = 'left', steps = 8, during } = 
       check('Shortcuts dialog documents middle-drag panning in EN and ZH', /middle-drag/i.test(helpTxt.en) && /按住滚轮拖动/.test(helpTxt.zh), JSON.stringify([helpTxt.en.slice(0, 120), helpTxt.zh.slice(0, 120)]));
     }
 
+    /* 15. Exercise real animation frames, including a reversal mid-fade. */
+    await p.emulateMedia({ reducedMotion: 'no-preference' });
+    const motion = await p.evaluate(async id => {
+      stopCam();
+      cam = { x: 24, y: 80, s: .42 };
+      paintCam();
+      const card = nodeEl(id), title = card.querySelector('.far-lbl'), content = card.querySelector('.in');
+      const height = card.offsetHeight, anchor = toWorld(512, 380);
+      let drift = 0, jumps = 0, peak = 0, peakFade = 0, reversed = false;
+      let prev = cam.s, alpha = 0;
+      zoomSmooth(.375, 512, 380);
+      for (let i = 0; i < 180 && zoomGoal; i++) {
+        await new Promise(requestAnimationFrame);
+        const point = toScreen(anchor.x, anchor.y);
+        drift = Math.max(drift, Math.hypot(point.x - 512, point.y - 380));
+        const next = title.offsetWidth ? +getComputedStyle(title).opacity : 0;
+        peak = Math.max(peak, Math.abs(Math.log(cam.s / prev)));
+        peakFade = Math.max(peakFade, Math.abs(next - alpha));
+        prev = cam.s;
+        alpha = next;
+        if (!content.isConnected || card.offsetHeight !== height ||
+            getComputedStyle(content).webkitTextFillColor === 'rgba(0, 0, 0, 0)') jumps++;
+        if (!reversed && alpha >= .5) {
+          reversed = true;
+          zoomSmooth(1 / .375, 512, 380);
+        }
+      }
+      return { drift, jumps, peak, peakFade, reversed, scale: cam.s, alpha, settled: !zoomGoal };
+    }, ids.lnk);
+    check('reversing mid-zoom preserves the anchor and restores the requested scale',
+      motion.reversed && motion.settled && motion.drift < .1 && Math.abs(motion.scale - .42) < .0001, JSON.stringify(motion));
+    check('overview caption fades gradually while card content stays mounted and stable',
+      motion.jumps === 0 && motion.peak < .08 && motion.peakFade < .25 && motion.alpha === 0, JSON.stringify(motion));
     check('no page errors', !p.errors.length, p.errors.join(' | '));
     await p.ctx.close();
   } catch (e) {

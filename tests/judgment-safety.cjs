@@ -25,7 +25,7 @@ async function open(browser, base, { theme = 'light', lang = 'en' } = {}) {
   await c.route(/wikipedia\.org|wikimedia\.org|openrouter|googleapis/, r => r.abort());
   await c.addInitScript(l => { try { localStorage.setItem('vellum-lumen.v1.lang', JSON.stringify(l)); } catch { } }, lang);
   const p = await c.newPage(); p.errors = []; p.on('pageerror', e => p.errors.push(String(e).split('\n')[0]));
-  await p.goto(base + '/Vellum-Lumen.html'); await p.waitForTimeout(2200);
+  await p.goto(base + '/Vellum-Lumen.html?sample=showcase'); await p.waitForTimeout(2200);
   return p;
 }
 const toastText = p => p.evaluate(() => [...document.querySelectorAll('.toast')].map(t => t.textContent).join(' | '));

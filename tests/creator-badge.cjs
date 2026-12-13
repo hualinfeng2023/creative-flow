@@ -12,7 +12,7 @@ const results = []; let failures = 0;
 function check(name, ok, detail = '') { results.push(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok ? '' : '  — ' + detail}`); if (!ok) failures++; }
 
 async function open(browser, base, opts = {}) {
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: opts.dark ? 'dark' : 'light' });
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: opts.dark ? 'dark' : 'light', locale: 'en-US' });
   await ctx.route('http://127.0.0.1:59631/**', r => r.abort());
   await ctx.route(/wikipedia\.org/, r => r.abort());
   const p = await ctx.newPage();
@@ -96,8 +96,11 @@ const firstOf = m => m.seal || (m.group && m.group[0]) || null;
       check('moving away closes it', !(await p.pop()));
 
       // overview: hidden, back on hover
-      await p.evaluate(() => { cam = { s: .32, x: 80, y: 120 }; paintCam(); renderAll(); }); await p.waitForTimeout(500);
-      const op = () => p.evaluate(id => +getComputedStyle(document.querySelector(`[data-id="${id}"] .by-group`)).opacity, syn.id);
+      await p.evaluate(() => { cam = { s: .30, x: 80, y: 120 }; paintCam(); renderAll(); }); await p.waitForTimeout(500);
+      const op = () => p.evaluate(id => {
+        const group = nodeEl(id).querySelector('.by-group');
+        return Number(getComputedStyle(group).opacity) * Number(getComputedStyle(group.closest('.foot')).opacity);
+      }, syn.id);
       // the fade runs on a CSS transition; under load (four shards on four cores) 500 ms was not always enough, so wait for it to settle
       let far = await op(); for (let i = 0; i < 20 && far !== 0; i++) { await p.waitForTimeout(100); far = await op(); }
       await p.mouse.move(...Object.values(await p.center(`[data-id="${syn.id}"]`))); await p.waitForTimeout(500);

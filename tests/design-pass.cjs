@@ -43,14 +43,14 @@ function serve() {
   });
 }
 
-async function open(browser, base, { theme = 'light', lang = 'en', motion = 'no-preference' } = {}) {
+async function open(browser, base, { theme = 'light', lang = 'en', motion = 'no-preference', sample = '' } = {}) {
   const c = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: theme, reducedMotion: motion, deviceScaleFactor: SHOTS ? 2 : 1 });
   await c.route('http://127.0.0.1:59631/**', r => r.abort());
   await c.route(/wikipedia\.org|wikimedia\.org|openrouter|googleapis/, r => r.abort());
   await c.addInitScript(l => { try { localStorage.setItem('vellum-lumen.v1.lang', JSON.stringify(l)); } catch { } }, lang);
   const p = await c.newPage();
   p.errors = []; p.on('pageerror', e => p.errors.push(String(e).split('\n')[0]));
-  await p.goto(base + '/Vellum-Lumen.html'); await p.waitForTimeout(2400);
+  await p.goto(base + '/Vellum-Lumen.html' + (sample ? '?sample=' + sample : '')); await p.waitForTimeout(2400);
   p.shot = async name => { if (SHOTS) await p.screenshot({ path: path.join(SHOTS, name + '.png') }); };
   return p;
 }
@@ -161,7 +161,7 @@ const grey = c => { const m = String(c).match(/[\d.]+/g); if (!m) return false; 
 
     /* 6. eyebrows and Chinese across the chrome */
     {
-      const p = await open(browser, base, { lang: 'zh', theme: 'dark' });
+      const p = await open(browser, base, { lang: 'zh', theme: 'dark', sample: 'showcase' });
       const eb = await p.evaluate(() => [...document.querySelectorAll('.card:not(.sketch) .card-k .eb')].map(e => ({ t: byId(e.closest('.card').dataset.id).type, w: e.textContent.trim(), kind: byId(e.closest('.card').dataset.id).kind || '' })));
       const builtIn = eb.filter(x => !(x.t === 'source' && x.kind && !/^(html|source|file)$/i.test(x.kind)));
       check('every card eyebrow is one word in Chinese (custom kinds you wrote stay as written)', builtIn.length >= 8 && builtIn.every(x => /^[㐀-鿿]+$/.test(x.w)), JSON.stringify(builtIn.filter(x => !/^[㐀-鿿]+$/.test(x.w))));
